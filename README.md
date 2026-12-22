@@ -19,6 +19,26 @@ http://localhost:8080/v3/api-docs.
 mvn test
 ```
 
+## API
+
+| Method | Path | What |
+|---|---|---|
+| `POST` | `/api/temples/{templeId}/items` | Create an item: `name`, `price`, `active` |
+| `PUT` | `/api/temples/{templeId}/items/{itemId}` | Update an item |
+| `GET` | `/api/temples/{templeId}/items`, `/api/temples/{templeId}/items/{itemId}` | List or read items |
+| `POST` | `/api/temples/{templeId}/orders` | Place an order: `devoteeName`, `phone`, `counter`, `collectionDate`, `items[{itemId, quantity}]`. The server computes the total |
+| `GET` | `/api/orders/{orderId}` | Read an order |
+
+Three temples are created by the first migration: 1 Sabarimala, 2 Vaikom, 3 Ambalappuzha.
+Dates are calendar dates in Indian Standard Time.
+
+```bash
+curl -X POST localhost:8080/api/temples/1/items -H 'Content-Type: application/json' \
+  -d '{"name":"Aravana","price":100,"active":true}'
+curl -X POST localhost:8080/api/temples/1/orders -H 'Content-Type: application/json' \
+  -d '{"devoteeName":"Meera","phone":"9847012345","counter":"Pamba","collectionDate":"2027-01-10","items":[{"itemId":1,"quantity":2}]}'
+```
+
 ## Error format
 
 Every error response has the same JSON shape:
@@ -32,7 +52,7 @@ Every error response has the same JSON shape:
 
 | # | Problem | PR |
 |---|---------|----|
-| P1 | Items and Orders API | |
+| P1 | Items and Orders API | [#1](../../pull/1) |
 | P2 | Order Search | |
 | P3 | Daily Limits | |
 | P4 | Cancellation and Daily Collection | |
