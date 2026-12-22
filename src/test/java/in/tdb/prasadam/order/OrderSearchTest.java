@@ -132,6 +132,23 @@ class OrderSearchTest extends IntegrationTest {
             "?collectionDate=2027-02-01&status=PLACED, 2027-02-01 PLACED"})
     void commonSearchesReadOnlyAFewRowsOfALargeTable(String query, String filterValues) {
         insertManyOrders(20_000);
+
+        assertThat(rowsReadBy(query, filterValues)).isLessThanOrEqualTo(25);
+    }
+
+    @Test
+    void searchingADateForARareStatusReadsNoMoreThanThatDaysOrders() {
+        insertManyOrders(20_000);
+        int ordersThatDay = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM orders WHERE temple_id = ? AND collection_date = DATE '2027-02-01'",
+                Integer.class, temple);
+
+        assertThat(ordersThatDay).isEqualTo(200);
+        assertThat(rowsReadBy("?collectionDate=2027-02-01&status=CANCELLED", "2027-02-01 CANCELLED"))
+                .isLessThanOrEqualTo(ordersThatDay + 1);
+    }
+
+    private int rowsReadBy(String query, String filterValues) {
         lastOrderQuery.set(null);
         search(query);
 
@@ -144,7 +161,7 @@ class OrderSearchTest extends IntegrationTest {
 
         Matcher scanned = SCAN_COUNT.matcher(plan);
         assertThat(scanned.find()).as(plan).isTrue();
-        assertThat(Integer.parseInt(scanned.group(1))).as(plan).isLessThanOrEqualTo(25);
+        return Integer.parseInt(scanned.group(1));
     }
 
     private void insertManyOrders(int count) {
