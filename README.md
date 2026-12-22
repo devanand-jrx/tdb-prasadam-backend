@@ -29,6 +29,8 @@ mvn test
 | `POST` | `/api/temples/{templeId}/orders` | Place an order: `devoteeName`, `phone`, `counter`, `collectionDate`, `items[{itemId, quantity}]`. The server computes the total. 409 `DAILY_LIMIT_EXCEEDED` if an item would go over its limit for that collection date |
 | `GET` | `/api/temples/{templeId}/orders?collectionDate=&status=&phone=&size=&cursor=` | Search orders, newest first. Every filter is optional; `status` is `PLACED` or `CANCELLED`; `size` is 1 to 100 (default 20). For the next page, repeat the search with `cursor` set to `nextCursor` |
 | `GET` | `/api/orders/{orderId}` | Read an order |
+| `POST` | `/api/orders/{orderId}/cancel` | Cancel an order and free its daily limit. Repeating it changes nothing |
+| `GET` | `/api/temples/{templeId}/daily-collection?date=` | Quantity and amount per item, and the total, for orders placed on that date in Indian Standard Time. Cancelled orders are left out |
 
 Three temples are created by the first migration: 1 Sabarimala, 2 Vaikom, 3 Ambalappuzha.
 Dates are calendar dates in Indian Standard Time.
@@ -56,4 +58,4 @@ Every error response has the same JSON shape:
 | P1 | Items and Orders API | [#1](../../pull/1) |
 | P2 | Order Search | [#2](../../pull/2) |
 | P3 | Daily Limits | [#3](../../pull/3) |
-| P4 | Cancellation and Daily Collection | |
+| P4 | Cancellation and Daily Collection | [#4](../../pull/4) |
