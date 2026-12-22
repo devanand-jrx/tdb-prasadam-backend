@@ -23,6 +23,8 @@ public class Item {
 
     private boolean active;
 
+    private Integer dailyLimit;
+
     protected Item() {
     }
 
@@ -30,10 +32,11 @@ public class Item {
         this.templeId = templeId;
     }
 
-    public void update(String name, BigDecimal price, boolean active) {
+    public void update(String name, BigDecimal price, boolean active, Integer dailyLimit) {
         this.name = name.strip();
         this.price = price.setScale(2);
         this.active = active;
+        this.dailyLimit = dailyLimit;
     }
 
     public Long getId() {
@@ -54,5 +57,9 @@ public class Item {
 
     public boolean isActive() {
         return active;
+    }
+
+    public Integer getDailyLimit() {
+        return dailyLimit;
     }
 }

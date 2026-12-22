@@ -23,10 +23,10 @@ mvn test
 
 | Method | Path | What |
 |---|---|---|
-| `POST` | `/api/temples/{templeId}/items` | Create an item: `name`, `price`, `active` |
-| `PUT` | `/api/temples/{templeId}/items/{itemId}` | Update an item |
+| `POST` | `/api/temples/{templeId}/items` | Create an item: `name`, `price`, `active` and an optional `dailyLimit` |
+| `PUT` | `/api/temples/{templeId}/items/{itemId}` | Update an item. Leaving out `dailyLimit` removes the limit; 409 `DAILY_LIMIT_BELOW_ORDERS` if more is already ordered for today or a later date |
 | `GET` | `/api/temples/{templeId}/items`, `/api/temples/{templeId}/items/{itemId}` | List or read items |
-| `POST` | `/api/temples/{templeId}/orders` | Place an order: `devoteeName`, `phone`, `counter`, `collectionDate`, `items[{itemId, quantity}]`. The server computes the total |
+| `POST` | `/api/temples/{templeId}/orders` | Place an order: `devoteeName`, `phone`, `counter`, `collectionDate`, `items[{itemId, quantity}]`. The server computes the total. 409 `DAILY_LIMIT_EXCEEDED` if an item would go over its limit for that collection date |
 | `GET` | `/api/temples/{templeId}/orders?collectionDate=&status=&phone=&size=&cursor=` | Search orders, newest first. Every filter is optional; `status` is `PLACED` or `CANCELLED`; `size` is 1 to 100 (default 20). For the next page, repeat the search with `cursor` set to `nextCursor` |
 | `GET` | `/api/orders/{orderId}` | Read an order |
 
@@ -35,7 +35,7 @@ Dates are calendar dates in Indian Standard Time.
 
 ```bash
 curl -X POST localhost:8080/api/temples/1/items -H 'Content-Type: application/json' \
-  -d '{"name":"Aravana","price":100,"active":true}'
+  -d '{"name":"Aravana","price":100,"active":true,"dailyLimit":500}'
 curl -X POST localhost:8080/api/temples/1/orders -H 'Content-Type: application/json' \
   -d '{"devoteeName":"Meera","phone":"9847012345","counter":"Pamba","collectionDate":"2027-01-10","items":[{"itemId":1,"quantity":2}]}'
 ```
@@ -55,5 +55,5 @@ Every error response has the same JSON shape:
 |---|---------|----|
 | P1 | Items and Orders API | [#1](../../pull/1) |
 | P2 | Order Search | [#2](../../pull/2) |
-| P3 | Daily Limits | |
+| P3 | Daily Limits | [#3](../../pull/3) |
 | P4 | Cancellation and Daily Collection | |

@@ -10,7 +10,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -70,6 +76,16 @@ public abstract class IntegrationTest {
         return createdId(post(itemsPath(templeId), itemBody(name, price, true)));
     }
 
+    protected long newLimitedItem(long templeId, String name, int dailyLimit) {
+        return createdId(post(itemsPath(templeId), limitedItemBody(name, dailyLimit)));
+    }
+
+    protected static Map<String, Object> limitedItemBody(String name, Integer dailyLimit) {
+        Map<String, Object> body = itemBody(name, "100", true);
+        body.put("dailyLimit", dailyLimit);
+        return body;
+    }
+
     protected static Map<String, Object> itemBody(String name, Object price, boolean active) {
         Map<String, Object> body = new HashMap<>();
         body.put("name", name);
@@ -110,6 +126,27 @@ public abstract class IntegrationTest {
 
     protected ResponseEntity<JsonNode> get(String path) {
         return http.getForEntity(path, JsonNode.class);
+    }
+
+    protected static List<ResponseEntity<JsonNode>> simultaneously(
+            int requests, IntFunction<ResponseEntity<JsonNode>> call) throws Exception {
+        CountDownLatch start = new CountDownLatch(1);
+        try (ExecutorService pool = Executors.newFixedThreadPool(requests)) {
+            List<Future<ResponseEntity<JsonNode>>> pending = new ArrayList<>();
+            for (int i = 0; i < requests; i++) {
+                int number = i;
+                pending.add(pool.submit(() -> {
+                    start.await();
+                    return call.apply(number);
+                }));
+            }
+            start.countDown();
+            List<ResponseEntity<JsonNode>> responses = new ArrayList<>();
+            for (Future<ResponseEntity<JsonNode>> response : pending) {
+                responses.add(response.get(30, TimeUnit.SECONDS));
+            }
+            return responses;
+        }
     }
 
     protected static long createdId(ResponseEntity<JsonNode> response) {
