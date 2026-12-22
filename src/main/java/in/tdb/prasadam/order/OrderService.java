@@ -7,6 +7,7 @@ import in.tdb.prasadam.temple.TempleRepository;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
@@ -40,7 +41,8 @@ public class OrderService {
         Map<Long, Item> itemsById = items.findByTempleIdAndIdIn(templeId, itemIds).stream()
                 .collect(Collectors.toMap(Item::getId, Function.identity()));
 
-        PrasadamOrder order = new PrasadamOrder(templeId, request, clock.instant());
+        PrasadamOrder order = new PrasadamOrder(templeId, request,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
         for (CreateOrderRequest.Line line : request.items()) {
             order.addLine(requireOrderable(itemsById.get(line.itemId()), line.itemId()), line.quantity());
         }

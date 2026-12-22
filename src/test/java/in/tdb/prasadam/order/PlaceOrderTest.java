@@ -68,6 +68,16 @@ class PlaceOrderTest extends IntegrationTest {
     }
 
     @Test
+    void placedAtIsTheSameWhenPlacedAndWhenReadBack() {
+        clock.set(NOW.toInstant().plusNanos(809_925_900));
+
+        JsonNode placed = place(orderBody(TOMORROW, aravana, 1)).getBody();
+
+        JsonNode readBack = get("/api/orders/" + placed.get("id").asLong()).getBody();
+        assertThat(placed.get("placedAt")).isEqualTo(readBack.get("placedAt"));
+    }
+
+    @Test
     void anotherTemplesItemIsRejected() {
         long elsewhere = newItem(newTemple(), "Payasam", "80");
 
