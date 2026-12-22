@@ -89,6 +89,22 @@ class DailyLimitTest extends IntegrationTest {
     }
 
     @Test
+    void loweringTheLimitWhileOrdersArriveNeverLeavesMoreOrderedThanTheLimit() throws Exception {
+        for (int round = 0; round < 10; round++) {
+            LocalDate collectionDate = TOMORROW.plusDays(round);
+            String name = "Payasam " + round;
+            long payasam = newLimitedItem(temple, name, 20);
+
+            simultaneously(10, n -> n == 5
+                    ? put(itemsPath(temple) + "/" + payasam, limitedItemBody(name, 5))
+                    : order(collectionDate, payasam, 1));
+
+            int limit = jdbc.queryForObject("SELECT daily_limit FROM items WHERE id = ?", Integer.class, payasam);
+            assertThat(orderedFor(payasam, collectionDate)).isLessThanOrEqualTo(limit);
+        }
+    }
+
+    @Test
     void limitMustBeAtLeastOne() {
         assertError(post(itemsPath(temple), limitedItemBody("Aravana", 0)), HttpStatus.BAD_REQUEST, "VALIDATION_FAILED");
     }
