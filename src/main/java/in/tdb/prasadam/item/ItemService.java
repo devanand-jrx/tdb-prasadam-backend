@@ -46,7 +46,7 @@ public class ItemService {
     }
 
     private ItemResponse save(Item item, ItemRequest request) {
-        item.update(request.name(), request.price(), request.active());
+        item.update(request.name(), request.price(), request.active(), request.dailyLimit());
         try {
             return ItemResponse.from(items.saveAndFlush(item));
         } catch (DataIntegrityViolationException ex) {
