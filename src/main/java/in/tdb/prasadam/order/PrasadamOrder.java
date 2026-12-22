@@ -42,6 +42,8 @@ public class PrasadamOrder {
 
     private Instant placedAt;
 
+    private Instant cancelledAt;
+
     @OneToMany(mappedBy = "order", cascade = CascadeType.PERSIST)
     @OrderBy("id")
     private List<OrderLine> lines = new ArrayList<>();
@@ -100,6 +102,10 @@ public class PrasadamOrder {
 
     public Instant getPlacedAt() {
         return placedAt;
+    }
+
+    public Instant getCancelledAt() {
+        return cancelledAt;
     }
 
     public List<OrderLine> getLines() {

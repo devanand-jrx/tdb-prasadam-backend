@@ -6,6 +6,7 @@ import in.tdb.prasadam.item.ItemRepository;
 import in.tdb.prasadam.order.OrderLineRepository.ItemQuantity;
 import in.tdb.prasadam.temple.TempleRepository;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
@@ -47,8 +48,7 @@ public class OrderService {
                 .quantitiesByItem(templeId, request.collectionDate(), OrderStatus.PLACED, itemIds).stream()
                 .collect(Collectors.toMap(ItemQuantity::itemId, ItemQuantity::quantity));
 
-        PrasadamOrder order = new PrasadamOrder(templeId, request,
-                clock.instant().truncatedTo(ChronoUnit.MICROS));
+        PrasadamOrder order = new PrasadamOrder(templeId, request, now());
         for (CreateOrderRequest.Line line : request.items()) {
             Item item = requireOrderable(itemsById.get(line.itemId()), line.itemId());
             rejectOverDailyLimit(item, alreadyOrdered.getOrDefault(item.getId(), 0L), line.quantity());
@@ -59,6 +59,16 @@ public class OrderService {
 
     @Transactional(readOnly = true)
     public OrderResponse get(long orderId) {
+        return load(orderId);
+    }
+
+    @Transactional
+    public OrderResponse cancel(long orderId) {
+        orders.cancelIfPlaced(orderId, OrderStatus.PLACED, OrderStatus.CANCELLED, now());
+        return load(orderId);
+    }
+
+    private OrderResponse load(long orderId) {
         return orders.findWithLinesById(orderId)
                 .map(order -> OrderResponse.from(order, businessZone))
                 .orElseThrow(() -> ApiException.notFound("Order", orderId));
@@ -74,6 +84,10 @@ public class OrderService {
                 .map(order -> OrderResponse.from(order, businessZone))
                 .toList();
         return new OrderPage(page, hasMore ? page.getLast().id() : null);
+    }
+
+    private Instant now() {
+        return clock.instant().truncatedTo(ChronoUnit.MICROS);
     }
 
     private void rejectPastCollectionDate(LocalDate collectionDate) {
