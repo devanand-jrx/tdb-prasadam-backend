@@ -5,11 +5,15 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.fasterxml.jackson.databind.JsonNode;
 import in.tdb.prasadam.support.IntegrationTest;
 import java.math.BigDecimal;
+import java.net.URI;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 class DailyCollectionTest extends IntegrationTest {
 
@@ -94,6 +98,15 @@ class DailyCollectionTest extends IntegrationTest {
         assertError(get(reportPath(temple)), HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST");
         assertError(get(reportPath(temple) + "?date=2027-02-30"), HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST");
         assertError(get(reportPath(999_999) + "?date=" + TODAY), HttpStatus.NOT_FOUND, "NOT_FOUND");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"%2B999999999-12-31", "-999999999-01-01"})
+    void dateFarOutsideTheCalendarIsABadRequest(String date) {
+        ResponseEntity<JsonNode> response =
+                http.getForEntity(URI.create(http.getRootUri() + reportPath(temple) + "?date=" + date), JsonNode.class);
+
+        assertError(response, HttpStatus.BAD_REQUEST, "DATE_OUT_OF_RANGE");
     }
 
     private long order(long... itemIdsAndQuantities) {
