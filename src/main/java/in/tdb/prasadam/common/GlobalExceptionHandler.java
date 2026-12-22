@@ -1,19 +1,21 @@
 package in.tdb.prasadam.common;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.HttpRequestMethodNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
-import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -52,13 +54,28 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "VALIDATION_FAILED", "Request has invalid parameters", req, fields);
     }
 
-    @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            MissingServletRequestParameterException.class, MissingRequestHeaderException.class})
-    ResponseEntity<ApiError> handleMalformed(Exception ex, HttpServletRequest req) {
-        String message = ex instanceof HttpMessageNotReadableException
-                ? "Request body is missing or malformed"
-                : ex.getMessage();
-        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", message, req, List.of());
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    ResponseEntity<ApiError> handleUnreadableBody(HttpMessageNotReadableException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request body is missing or malformed", req,
+                unreadableField(ex));
+    }
+
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    ResponseEntity<ApiError> handleTypeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request has an invalid parameter", req,
+                List.of(new ApiError.FieldError(ex.getName(), "has an invalid value")));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    ResponseEntity<ApiError> handleMissingParam(MissingServletRequestParameterException ex, HttpServletRequest req) {
+        return build(HttpStatus.BAD_REQUEST, "MALFORMED_REQUEST", "Request is missing a parameter", req,
+                List.of(new ApiError.FieldError(ex.getParameterName(), "is required")));
+    }
+
+    @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
+    ResponseEntity<ApiError> handleMediaType(HttpMediaTypeNotSupportedException ex, HttpServletRequest req) {
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE",
+                "Send the request body as application/json", req, List.of());
     }
 
     @ExceptionHandler(DataIntegrityViolationException.class)
@@ -88,6 +105,18 @@ public class GlobalExceptionHandler {
                                            HttpServletRequest req, List<ApiError.FieldError> fields) {
         ApiError body = new ApiError(Instant.now(clock), status.value(), code, message, req.getRequestURI(), fields);
         return ResponseEntity.status(status).body(body);
+    }
+
+    private static List<ApiError.FieldError> unreadableField(HttpMessageNotReadableException ex) {
+        if (!(ex.getCause() instanceof JsonMappingException mapping)) {
+            return List.of();
+        }
+        String field = mapping.getPath().stream()
+                .map(ref -> ref.getFieldName() == null ? "[" + ref.getIndex() + "]" : "." + ref.getFieldName())
+                .collect(Collectors.joining());
+        return field.isEmpty()
+                ? List.of()
+                : List.of(new ApiError.FieldError(field.substring(field.startsWith(".") ? 1 : 0), "has an invalid value"));
     }
 
     private static String lastNode(String path) {
