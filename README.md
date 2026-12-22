@@ -27,6 +27,7 @@ mvn test
 | `PUT` | `/api/temples/{templeId}/items/{itemId}` | Update an item |
 | `GET` | `/api/temples/{templeId}/items`, `/api/temples/{templeId}/items/{itemId}` | List or read items |
 | `POST` | `/api/temples/{templeId}/orders` | Place an order: `devoteeName`, `phone`, `counter`, `collectionDate`, `items[{itemId, quantity}]`. The server computes the total |
+| `GET` | `/api/temples/{templeId}/orders?collectionDate=&status=&phone=&size=&cursor=` | Search orders, newest first. Every filter is optional; `status` is `PLACED` or `CANCELLED`; `size` is 1 to 100 (default 20). For the next page, repeat the search with `cursor` set to `nextCursor` |
 | `GET` | `/api/orders/{orderId}` | Read an order |
 
 Three temples are created by the first migration: 1 Sabarimala, 2 Vaikom, 3 Ambalappuzha.
@@ -53,6 +54,6 @@ Every error response has the same JSON shape:
 | # | Problem | PR |
 |---|---------|----|
 | P1 | Items and Orders API | [#1](../../pull/1) |
-| P2 | Order Search | |
+| P2 | Order Search | [#2](../../pull/2) |
 | P3 | Daily Limits | |
 | P4 | Cancellation and Daily Collection | |
