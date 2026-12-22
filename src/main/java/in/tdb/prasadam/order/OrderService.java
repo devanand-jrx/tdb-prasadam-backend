@@ -56,6 +56,18 @@ public class OrderService {
                 .orElseThrow(() -> ApiException.notFound("Order", orderId));
     }
 
+    @Transactional(readOnly = true)
+    public OrderPage search(OrderSearch search, int size) {
+        temples.requireExists(search.templeId());
+        List<PrasadamOrder> found = orders.findBy(search.toSpecification(),
+                query -> query.sortBy(search.newestFirstAlongIndex()).limit(size + 1).all());
+        boolean hasMore = found.size() > size;
+        List<OrderResponse> page = found.stream().limit(size)
+                .map(order -> OrderResponse.from(order, businessZone))
+                .toList();
+        return new OrderPage(page, hasMore ? page.getLast().id() : null);
+    }
+
     private void rejectPastCollectionDate(LocalDate collectionDate) {
         if (collectionDate.isBefore(LocalDate.ofInstant(clock.instant(), businessZone))) {
             throw ApiException.badRequest("COLLECTION_DATE_PAST", "Collection date must be today or later");
