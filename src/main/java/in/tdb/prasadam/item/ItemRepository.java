@@ -14,8 +14,6 @@ public interface ItemRepository extends JpaRepository<Item, Long> {
 
     Optional<Item> findByIdAndTempleId(long id, long templeId);
 
-    List<Item> findByTempleIdAndIdIn(long templeId, Collection<Long> ids);
-
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Item i WHERE i.templeId = :templeId AND i.id IN :ids ORDER BY i.id")
     List<Item> lockAllInIdOrder(long templeId, Collection<Long> ids);

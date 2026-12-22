@@ -3,6 +3,7 @@ package in.tdb.prasadam.order;
 import in.tdb.prasadam.common.ApiException;
 import in.tdb.prasadam.item.Item;
 import in.tdb.prasadam.item.ItemRepository;
+import in.tdb.prasadam.order.OrderLineRepository.ItemQuantity;
 import in.tdb.prasadam.temple.TempleRepository;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -19,14 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 public class OrderService {
 
     private final OrderRepository orders;
+    private final OrderLineRepository orderLines;
     private final ItemRepository items;
     private final TempleRepository temples;
     private final Clock clock;
     private final ZoneId businessZone;
 
-    public OrderService(OrderRepository orders, ItemRepository items, TempleRepository temples, Clock clock,
-                        ZoneId businessZone) {
+    public OrderService(OrderRepository orders, OrderLineRepository orderLines, ItemRepository items,
+                        TempleRepository temples, Clock clock, ZoneId businessZone) {
         this.orders = orders;
+        this.orderLines = orderLines;
         this.items = items;
         this.temples = temples;
         this.clock = clock;
@@ -38,13 +41,18 @@ public class OrderService {
         temples.requireExists(templeId);
         rejectPastCollectionDate(request.collectionDate());
         List<Long> itemIds = distinctItemIds(request);
-        Map<Long, Item> itemsById = items.findByTempleIdAndIdIn(templeId, itemIds).stream()
+        Map<Long, Item> itemsById = items.lockAllInIdOrder(templeId, itemIds).stream()
                 .collect(Collectors.toMap(Item::getId, Function.identity()));
+        Map<Long, Long> alreadyOrdered = orderLines
+                .quantitiesByItem(templeId, request.collectionDate(), OrderStatus.PLACED, itemIds).stream()
+                .collect(Collectors.toMap(ItemQuantity::itemId, ItemQuantity::quantity));
 
         PrasadamOrder order = new PrasadamOrder(templeId, request,
                 clock.instant().truncatedTo(ChronoUnit.MICROS));
         for (CreateOrderRequest.Line line : request.items()) {
-            order.addLine(requireOrderable(itemsById.get(line.itemId()), line.itemId()), line.quantity());
+            Item item = requireOrderable(itemsById.get(line.itemId()), line.itemId());
+            rejectOverDailyLimit(item, alreadyOrdered.getOrDefault(item.getId(), 0L), line.quantity());
+            order.addLine(item, line.quantity());
         }
         return OrderResponse.from(orders.save(order), businessZone);
     }
@@ -91,5 +99,13 @@ public class OrderService {
             throw ApiException.unprocessable("ITEM_INACTIVE", item.getName() + " is not available for order");
         }
         return item;
+    }
+
+    private static void rejectOverDailyLimit(Item item, long alreadyOrdered, int quantity) {
+        if (item.getDailyLimit() != null && alreadyOrdered + quantity > item.getDailyLimit()) {
+            long left = Math.max(0, item.getDailyLimit() - alreadyOrdered);
+            throw ApiException.conflict("DAILY_LIMIT_EXCEEDED",
+                    "Only " + left + " " + item.getName() + " left for this collection date");
+        }
     }
 }
