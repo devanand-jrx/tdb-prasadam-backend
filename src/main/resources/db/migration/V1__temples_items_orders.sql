@@ -11,7 +11,8 @@ CREATE TABLE items (
     name      VARCHAR(100)   NOT NULL,
     price     DECIMAL(12, 2) NOT NULL CHECK (price > 0),
     active    BOOLEAN        NOT NULL,
-    CONSTRAINT uq_items_temple_name UNIQUE (temple_id, name)
+    name_key  VARCHAR(100) GENERATED ALWAYS AS (LOWER(name)),
+    CONSTRAINT uq_items_temple_name UNIQUE (temple_id, name_key)
 );
 
 CREATE TABLE orders (

@@ -36,11 +36,12 @@ class ItemTest extends IntegrationTest {
     }
 
     @Test
-    void sameNameTwiceInOneTempleIsRejected() {
+    void sameNameInAnyLetterCaseIsRejectedWithinOneTemple() {
         long temple = newTemple();
         newItem(temple, "Aravana", "100");
 
         assertError(post(itemsPath(temple), itemBody("Aravana", "90", true)), HttpStatus.CONFLICT, "ITEM_NAME_TAKEN");
+        assertError(post(itemsPath(temple), itemBody("aravana", "90", true)), HttpStatus.CONFLICT, "ITEM_NAME_TAKEN");
     }
 
     @Test
