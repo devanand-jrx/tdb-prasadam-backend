@@ -12,14 +12,11 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.stream.Collectors;
-import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
 public class OrderService {
-
-    private static final Sort NEWEST_FIRST = Sort.by(Sort.Direction.DESC, "id");
 
     private final OrderRepository orders;
     private final ItemRepository items;
@@ -63,7 +60,7 @@ public class OrderService {
     public OrderPage search(OrderSearch search, int size) {
         temples.requireExists(search.templeId());
         List<PrasadamOrder> found = orders.findBy(search.toSpecification(),
-                query -> query.sortBy(NEWEST_FIRST).limit(size + 1).all());
+                query -> query.sortBy(search.newestFirstAlongIndex()).limit(size + 1).all());
         boolean hasMore = found.size() > size;
         List<OrderResponse> page = found.stream().limit(size)
                 .map(order -> OrderResponse.from(order, businessZone))
