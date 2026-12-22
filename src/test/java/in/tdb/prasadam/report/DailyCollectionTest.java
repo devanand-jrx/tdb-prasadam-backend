@@ -77,6 +77,17 @@ class DailyCollectionTest extends IntegrationTest {
     }
 
     @Test
+    void cancellingOnALaterDayRemovesTheOrderFromTheDayItWasPlaced() {
+        long order = order(aravana, 1);
+        clock.set(NOW.plusDays(1).toInstant());
+
+        post("/api/orders/" + order + "/cancel", null);
+
+        assertThat(reportFor(TODAY).get("items")).isEmpty();
+        assertThat(reportFor(TOMORROW).get("items")).isEmpty();
+    }
+
+    @Test
     void ordersKeepThePricePaidWhenTheItemPriceChangesDuringTheDay() {
         order(aravana, 1);
         put(itemsPath(temple) + "/" + aravana, itemBody("Aravana", "120", true));
